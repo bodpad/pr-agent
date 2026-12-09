@@ -1,0 +1,71 @@
+schema: "1.0"
+name: "PR-Agent Reviewer"
+description: |
+  Reviews pull requests on GitHub with the open-source PR-Agent (MIT, github.com/The-PR-Agent/pr-agent),
+  packaged as it is. Every minute it lists the open pull requests of the repositories named in REPOS and,
+  for each new head commit, runs PR-Agent's review once: it reads the diff through the GitHub API, asks
+  Claude for a review, and posts PR-Agent's "PR Reviewer Guide" comment on the pull request (edited in
+  place on later commits). One run is one reviewed pull request at one commit. The model calls are made
+  with the organization's own Anthropic key; GitHub is reached with a token that can read the repositories
+  and comment on their pull requests. GET / shows the loop's state and its last 50 runs.
+category: "DevOps"
+license: "mit"
+pricing:
+  model: per_token
+  apis:
+    # free: the organization pays Anthropic on its own key. Rates are Anthropic's list prices (USD per token),
+    # so the platform can show what each review costs.
+    - url_pattern: "api\\.anthropic\\.com"
+      type: free
+      note: "Billed by Anthropic to the organization's own key."
+      rates:
+        claude-haiku-4-5:  { input: 0.000001, output: 0.000005, cache_read: 0.0000001, cache_write: 0.00000125 }
+        claude-sonnet-4-6: { input: 0.000003, output: 0.000015, cache_read: 0.0000003, cache_write: 0.00000375 }
+    - url_pattern: "api\\.github\\.com"
+      type: free
+      note: "GitHub API calls: reading the pull request, posting the review."
+tags: ["code-review", "pull-requests", "github", "developer-tools"]
+runtime:
+  app_port: 8080
+health:
+  readiness:
+    path: /healthz
+  liveness:
+    path: /healthz
+  startup_timeout: 60s
+resources:
+  cpu:
+    request: 250m
+    limit: "1"
+  memory:
+    request: 512Mi
+    limit: 1Gi
+env:
+  defaults:
+    REPOS: "bodpad/acme-landing,bodpad/acme-orders-api"
+    POLL_SECONDS: "60"
+    PR_AGENT_COMMAND: "review"
+    # PR-Agent's own settings, as SECTION__KEY environment variables (Dynaconf). The model is set by the
+    # wrapper from PR_AGENT_MODEL (below), with no fallback model.
+    CONFIG__GIT_PROVIDER: "github"
+    GITHUB__DEPLOYMENT_TYPE: "user"
+    OTEL__IS_ENABLED: "false"
+  required_secrets:
+    - ANTHROPIC_API_KEY
+    - GITHUB_TOKEN
+  model_choice:
+    variable: PR_AGENT_MODEL
+    models:
+      ANTHROPIC_API_KEY: ["claude-haiku-4-5-20251001", "claude-sonnet-4-6"]
+network:
+  egress:
+    mode: allowlist
+    domains:
+      - api.anthropic.com
+      - api.github.com
+llm:
+  providers: ["anthropic"]
+  models: ["claude-haiku-4-5-20251001", "claude-sonnet-4-6"]
+sla:
+  support:
+    commitment: best_effort
