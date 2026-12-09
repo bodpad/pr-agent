@@ -22,6 +22,15 @@ RUN groupadd --gid 10001 pragent && \
 ENV HOME=/home/pragent
 USER 10001:10001
 
+# The manifest's env.defaults, set in the image as well: the platform does not deliver them to the pod.
+# Keep these equal to env.defaults in insygna.yaml.
+ENV REPOS="bodpad/acme-landing,bodpad/acme-orders-api" \
+    POLL_SECONDS="60" \
+    PR_AGENT_COMMAND="review" \
+    CONFIG__GIT_PROVIDER="github" \
+    GITHUB__DEPLOYMENT_TYPE="user" \
+    OTEL__IS_ENABLED="false"
+
 COPY pr_agent pr_agent
 COPY insygna/pr_poller.py insygna/pr_poller.py
 EXPOSE 8080
